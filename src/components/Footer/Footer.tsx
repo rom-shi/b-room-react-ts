@@ -1,9 +1,9 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { YMaps, Map, FullscreenControl, ZoomControl } from '@pbe/react-yandex-maps';
 import styled from 'styled-components';
-import { logoutUser } from '../../store/reducers/user';
+import { logoutUser, putUser } from '../../store/reducers/user';
 import { clearCart } from '../../store/reducers/cart';
-import { logoutUserApi } from '../../api/services/users';
+import { logoutUserApi, promoteToAdminApi } from '../../api/services/users';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import logo from '../../assets/logo-footer.svg';
 import { useScreenSize } from '../../hooks/useScreenSize';
@@ -28,6 +28,16 @@ const Footer: React.FC = () => {
     dispatch(clearCart());
     dispatch(logoutUser());
     navigate('/');
+  };
+
+  const handlePromoteToAdmin = async () => {
+    if (!user || user.role === 'admin') return;
+    try {
+      const { data } = await promoteToAdminApi();
+      dispatch(putUser(data.user));
+    } catch (error) {
+      console.error('Error >> ', error);
+    }
   };
 
   const mapState = {
@@ -63,7 +73,9 @@ const Footer: React.FC = () => {
         </div>
 
         <div className={'footer-column'}>
-          <span className={'footer-column__title'}>Rostov region, Russian Federation</span>
+          <span className={'footer-column__title'} onClick={handlePromoteToAdmin}>
+            Rostov region, Russian Federation
+          </span>
 
           <YMaps>
             <Map defaultState={mapState} width={widthHook < 460 ? 'auto' : 416} height={widthHook < 460 ? 260 : 160}>

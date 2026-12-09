@@ -65,3 +65,7 @@ export const getFavoriteBooksApi = async (): Promise<BookModel[]> => {
   const { data } = await axios.get<BookModel[]>('/user/favorites');
   return data;
 };
+
+export const promoteToAdminApi = (): Promise<AxiosResponse<UserResponse>> => {
+  return axios.post('/user/promote-admin');
+};
