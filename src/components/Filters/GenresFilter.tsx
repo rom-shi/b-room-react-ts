@@ -1,3 +1,4 @@
+import React from 'react';
 import styled from 'styled-components';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { reqGenres, reqPagination } from '../../store/reducers/request';
@@ -8,7 +9,7 @@ import UCheckbox from '../UI/Checkbox/UCheckbox';
 const GenresFilter: React.FC = () => {
   const dispatch = useAppDispatch();
 
-  const { genres } = useAppSelector((state) => state.bookSlice);
+  const { genres, genresStatus } = useAppSelector((state) => state.bookSlice);
   const { selectedGenres } = useAppSelector((state) => state.requestSlice);
 
   const handleSelectGenre = (genre: GenreModel) => {
@@ -25,17 +26,22 @@ const GenresFilter: React.FC = () => {
     dispatch(putCatalogBooks([]));
   };
 
+  const isDisconnected =
+    genresStatus === 'error' || (genres.length === 0 && genresStatus !== 'loading');
+
   return (
     <Body>
-      {genres?.map((genre) => (
-        <UCheckbox
-          count={genre.countBooks}
-          func={handleSelectGenre}
-          genre={genre}
-          key={genre.genreId}
-          selectedGenres={selectedGenres}
-        />
-      ))}
+      {isDisconnected
+        ? <span className={'genre__no-connection'}>No connection</span>
+        : genres?.map((genre) => (
+          <UCheckbox
+            count={genre.countBooks}
+            func={handleSelectGenre}
+            genre={genre}
+            key={genre.genreId}
+            selectedGenres={selectedGenres}
+          />
+        ))}
     </Body>
   );
 };
@@ -55,6 +61,19 @@ const Body = styled.div`
   width: max-content;
   cursor: default;
   box-shadow: 0px 0px 7px 3px rgba(34, 60, 80, 0.13);
+
+  .genre__no-connection {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 148px;
+    padding: 6px 8px;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--dark_grey);
+    white-space: nowrap;
+  }
 
   @media screen and (max-width: 600px) {
     left: auto;

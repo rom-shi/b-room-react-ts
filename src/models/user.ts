@@ -6,5 +6,7 @@ export type UserModel = {
   name: string
   photo: string | null
   ratedBooks: string[]
+  role?: 'user' | 'admin'
+  userRatings?: Record<string, number>
   userId: number
 };

@@ -6,86 +6,72 @@ import { reqPagination, reqPrice } from '../../../store/reducers/request';
 interface IPrice {
   minVal: number
   maxVal: number
-}
+};
 
 const PriceSlider: React.FC = () => {
   const dispatch = useAppDispatch();
 
-  const { minPrice, maxPrice } = useAppSelector((state) => state.bookSlice);
+  const { minPrice, maxPrice, catalogStatus } = useAppSelector((state) => state.bookSlice);
   const { selectedMinPrice, selectedMaxPrice } = useAppSelector((state) => state.requestSlice);
 
   const [minVal, setMinVal] = useState<number>(selectedMinPrice || minPrice);
   const [maxVal, setMaxVal] = useState<number>(selectedMaxPrice || maxPrice);
 
-  const minValRef = useRef<HTMLInputElement>(null);
-  const maxValRef = useRef<HTMLInputElement>(null);
-  const range = useRef<HTMLInputElement>(null);
+  const range = useRef<HTMLDivElement>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  let i = 0;
+  useEffect(() => {
+    setMinVal(selectedMinPrice > 0 ? selectedMinPrice : minPrice);
+    setMaxVal(selectedMaxPrice > 0 ? selectedMaxPrice : maxPrice);
+  }, [selectedMinPrice, selectedMaxPrice, minPrice, maxPrice]);
 
-  const handleChangePrice = (price: IPrice) => {
-    if (i === 0) { i++; return null; }
-
-    dispatch(reqPrice(price));
-    dispatch(reqPagination(0));
-  };
-
-  const debounce = (func: (price: IPrice) => void) => {
-    let timer: ReturnType<typeof setTimeout> | null;
-
-    // eslint-disable-next-line
-    return function name(...args: any) {
-      const context = timer;
-
-      if (timer) clearTimeout(timer);
-
-      timer = setTimeout(() => {
-        timer = null;
-
-        func.apply(context, args);
-      }, 500);
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
     };
-  };
+  }, []);
 
-  const debouncePrice = useCallback(debounce(handleChangePrice), []);
+  const schedulePriceDispatch = useCallback(
+    (price: IPrice) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null;
+        dispatch(reqPrice(price));
+        dispatch(reqPagination(0));
+      }, 500);
+    },
+    [dispatch],
+  );
 
   const getPercent = useCallback(
-    (value: number) => Math.round(((value - minPrice) / (maxPrice - minPrice)) * 100),
+    (value: number) => {
+      if (maxPrice <= minPrice) return 0;
+      return Math.round(((value - minPrice) / (maxPrice - minPrice)) * 100);
+    },
     [minPrice, maxPrice],
   );
 
   useEffect(() => {
-    if (maxValRef.current) {
-      const minPercent = getPercent(minVal);
-      const maxPercent = getPercent(+maxValRef.current.value);
+    if (!range.current || maxPrice <= minPrice) return;
+    const clampedMin = Math.max(minPrice, Math.min(minVal, maxPrice));
+    const clampedMax = Math.max(clampedMin, Math.min(maxVal, maxPrice));
+    const minPercent = getPercent(clampedMin);
+    const maxPercent = getPercent(clampedMax);
 
-      if (range.current) {
-        range.current.style.left = `${minPercent}%`;
-        range.current.style.width = `${maxPercent - minPercent}%`;
-      }
-    }
-  }, [minVal]);
-
-  useEffect(() => {
-    if (minValRef.current) {
-      const minPercent = getPercent(+minValRef.current.value);
-      const maxPercent = getPercent(maxVal);
-
-      if (range.current) {
-        range.current.style.width = `${maxPercent - minPercent}%`;
-      }
-    }
-  }, [maxVal]);
-
-  useEffect(() => {
-    debouncePrice({ minVal, maxVal });
-  }, [minVal, maxVal]);
+    range.current.style.left = `${minPercent}%`;
+    range.current.style.width = `${Math.max(0, maxPercent - minPercent)}%`;
+  }, [minVal, maxVal, minPrice, maxPrice, getPercent]);
 
   const onMinChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = Math.floor(Math.min(+event.target.value, maxVal - 1));
 
     setMinVal(value);
     event.target.value = value.toString();
+    schedulePriceDispatch({ minVal: value, maxVal });
   };
 
   const onMaxChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -93,7 +79,19 @@ const PriceSlider: React.FC = () => {
 
     setMaxVal(value);
     event.target.value = value.toString();
+    schedulePriceDispatch({ minVal, maxVal: value });
   };
+
+  const isDisconnected =
+    catalogStatus === 'error' || (maxPrice <= 0 && catalogStatus !== 'loading');
+
+  if (isDisconnected) {
+    return (
+      <div className={'container container--empty'}>
+        <span className={'slider__no-connection'}>No connection</span>
+      </div>
+    );
+  }
 
   return (
     <div className={'container'}>
@@ -101,7 +99,6 @@ const PriceSlider: React.FC = () => {
         max={maxPrice}
         min={minPrice}
         onChange={onMinChange}
-        ref={minValRef}
         type={'range'}
         value={minVal}
         className={'thumb thumb--zindex-3'}
@@ -112,7 +109,6 @@ const PriceSlider: React.FC = () => {
         max={maxPrice}
         min={minPrice}
         onChange={onMaxChange}
-        ref={maxValRef}
         type={'range'}
         value={maxVal}
       />

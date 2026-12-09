@@ -3,11 +3,25 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import styled from 'styled-components';
 import parse from 'html-react-parser';
-import { CartItem, putCart } from '../../store/reducers/cart';
+import { CartItem, removeBookFromCartState, syncAddToCart } from '../../store/reducers/cart';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { getOneBookThunk, putCatalogBooks } from '../../store/reducers/book';
+import {
+  getOneBookThunk,
+  loadGenreThunk,
+  putCatalogBooks,
+  removeBookEverywhere,
+} from '../../store/reducers/book';
 import { reqGenres, reqPagination } from '../../store/reducers/request';
-import { BookModel } from '../../models/book';
+import {
+  addFavoriteBook,
+  purgeDeletedBookFromUser,
+  removeFavoriteBook,
+} from '../../store/reducers/user';
+import { AxiosError } from 'axios';
+import { deleteBookApi } from '../../api/services/books';
+import { toggleFavoriteBookApi } from '../../api/services/users';
+import { isNetworkOrGatewayError } from '../../utils/networkStatus';
+import { BookModel, getBookVariant } from '../../models/book';
 import scrollToTop from '../../components/ScrollToTop/ScrollToTop';
 import AuthBanner from '../../components/AuthBanner/AuthBanner';
 import BookButton from '../../components/Book/Button/BookButton';
@@ -16,8 +30,9 @@ import Comments from '../../components/Comments/Comments';
 import Loader from '../../components/Loaders/Loader';
 import RateBook from '../../components/Book/RateBook/RateBook';
 import Recomendation from '../../components/Recomendation/Recomendation';
-import StarCounter from '../../components/Book/StarCounter/StarCounter';
 import starFilled from '../../assets/star-filled.svg';
+import favoriteButton from '../../assets/button-favorite_unpressed.svg';
+import favoriteButtonActive from '../../assets/button-favorite_pressed.svg';
 
 const Book: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -28,27 +43,76 @@ const Book: React.FC = () => {
   const cartItems = useAppSelector((state) => state.cartSlice.cartItems);
   const book = useAppSelector((state) => state.bookSlice.oneBook);
   const genres = useAppSelector((state) => state.bookSlice.genres);
-  const status = useAppSelector((state) => state.bookSlice.status);
+  const status = useAppSelector((state) => state.bookSlice.oneBookStatus);
   const user = useAppSelector((state) => state.userSlice.user);
 
   const [thisBookInCart, setThisBookInCart] = useState<CartItem>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
+    setConfirmDelete(false);
+    setDeleteError(null);
     dispatch(getOneBookThunk(params.id));
-  }, [params]);
+  }, [dispatch, params.id]);
 
   useEffect(() => {
     setThisBookInCart(cartItems.filter((item) => item.cartId === book?.bookId)[0]);
   }, [cartItems, book]);
 
-  const handleAddToCartPaper = (id: string, available: boolean) => {
+  const handleAddToCartPaper = (id: string, available: boolean, variantId?: string) => {
     if (!available) return;
-    dispatch(putCart({ id, view: 'paper' }));
+    dispatch(syncAddToCart({ bookId: id, view: 'paper', variantId }));
   };
 
-  const handleAddToCartHard = (id: string, available: boolean) => {
+  const handleAddToCartHard = (id: string, available: boolean, variantId?: string) => {
     if (!available) return;
-    dispatch(putCart({ id, view: 'hard' }));
+    dispatch(syncAddToCart({ bookId: id, view: 'hard', variantId }));
+  };
+
+  const handleToggleFavorite = (id: string) => {
+    if (user?.favoriteBooks.includes(id)) {
+      dispatch(removeFavoriteBook({ id }));
+    } else {
+      dispatch(addFavoriteBook({ id }));
+    }
+
+    toggleFavoriteBookApi(id).catch(() => undefined);
+  };
+
+  const isFavoriteBook = Boolean(book && user?.favoriteBooks.includes(book.bookId));
+  const isAdmin = user?.role === 'admin';
+
+  const handleConfirmDeleteBook = async (targetBook: BookModel) => {
+    if (isDeleting) return;
+    setDeleteError(null);
+
+    try {
+      setIsDeleting(true);
+      await deleteBookApi(targetBook.bookId);
+
+      const variantIds = (targetBook.variants ?? []).map((v) => v.variantId);
+      dispatch(removeBookEverywhere(targetBook.bookId));
+      dispatch(removeBookFromCartState(targetBook.bookId));
+      dispatch(purgeDeletedBookFromUser({ bookId: targetBook.bookId, variantIds }));
+      dispatch(loadGenreThunk());
+
+      scrollToTop();
+      navigate('/catalog', { replace: true });
+    } catch (err) {
+      console.error('Error >> ', err);
+
+      if (isNetworkOrGatewayError(err as AxiosError)) {
+        setDeleteError('No connection to server. Please try again.');
+      } else {
+        const message =
+          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Failed to delete book';
+        setDeleteError(message);
+      }
+      setIsDeleting(false);
+    }
   };
 
   const handleSetGenre = (id: string) => {
@@ -56,7 +120,7 @@ const Book: React.FC = () => {
     dispatch(reqGenres({ genresId: [id] }));
     dispatch(reqPagination(0));
     dispatch(putCatalogBooks([]));
-    navigate('/catalog');
+    navigate(`/catalog?genres=${encodeURIComponent(id)}`);
   };
 
   if (status === 'loading' || genres.length === 0) {
@@ -76,6 +140,13 @@ const Book: React.FC = () => {
   }
 
   const getBookDescription = (book: BookModel) => {
+    const paperVariant = getBookVariant(book, 'paper');
+    const hardVariant = getBookVariant(book, 'hard');
+    const isPaperAvailable = paperVariant ? paperVariant.available : book.available;
+    const isHardAvailable = hardVariant ? hardVariant.available : book.available;
+    const paperPrice = paperVariant ? paperVariant.price : book.paperPrice;
+    const hardPrice = hardVariant ? hardVariant.price : book.hardPrice;
+
     return <>
       <h4 className={'discription__content__title-m'}>Description</h4>
 
@@ -89,7 +160,8 @@ const Book: React.FC = () => {
 
       <div className={'discription__content__genres'}>
         {book.genre.map((genre) => {
-          const name = genres.filter((item) => item.genreId === genre)[0];
+          const name = genres.find((item) => item.genreId === genre);
+          if (!name) return null;
 
           return (
             <div
@@ -107,11 +179,17 @@ const Book: React.FC = () => {
           <p className={'buy__buttons__label'}>Paperback</p>
 
           {thisBookInCart?.paperCoverCount
-            ? <BookCounter id={book.bookId} view={'paper'} />
+            ? <BookCounter
+              id={book.bookId}
+              view={'paper'}
+              variantId={paperVariant?.variantId}
+              variant={paperVariant}
+            />
             : <BookButton
-              available={book.available}
-              onClick={() => handleAddToCartPaper(book.bookId, book.available)}
-              title={`$ ${(book.paperPrice * 100).toFixed(2)} USD`}
+              available={isPaperAvailable}
+              onClick={() => handleAddToCartPaper(book.bookId, isPaperAvailable, paperVariant?.variantId)}
+              title={isPaperAvailable ? `$ ${(paperPrice * 100).toFixed(2)} USD` : 'Not available'}
+              view={isPaperAvailable ? '' : 'not-availble'}
             />
           }
         </div>
@@ -119,15 +197,70 @@ const Book: React.FC = () => {
           <p className={'buy__buttons__label'}>Hardcover</p>
 
           {thisBookInCart?.hardCoverCount
-            ? <BookCounter id={book.bookId} view={'hard'} />
+            ? <BookCounter
+              id={book.bookId}
+              view={'hard'}
+              variantId={hardVariant?.variantId}
+              variant={hardVariant}
+            />
             : <BookButton
-              available={book.available}
-              onClick={() => handleAddToCartHard(book.bookId, book.available)}
-              title={`$ ${(book.hardPrice * 100).toFixed(2)} USD`}
+              available={isHardAvailable}
+              onClick={() => handleAddToCartHard(book.bookId, isHardAvailable, hardVariant?.variantId)}
+              title={isHardAvailable ? `$ ${(hardPrice * 100).toFixed(2)} USD` : 'Not available'}
+              view={isHardAvailable ? '' : 'not-availble'}
             />
           }
         </div>
       </div>
+
+      {isAdmin && (
+        <div className={'admin-delete'}>
+          {!confirmDelete ? (
+            <button
+              type={'button'}
+              className={'admin-delete__trigger'}
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDelete(true);
+              }}
+            >
+              Delete book
+            </button>
+          ) : (
+            <div className={'admin-delete__confirm'}>
+              <p className={'admin-delete__text'}>
+                Delete «{book.title}» permanently? This action cannot be undone.
+              </p>
+
+              {deleteError && (
+                <p className={'admin-delete__error'}>{deleteError}</p>
+              )}
+
+              <div className={'admin-delete__actions'}>
+                <button
+                  type={'button'}
+                  className={'admin-delete__btn admin-delete__btn--danger'}
+                  disabled={isDeleting}
+                  onClick={() => handleConfirmDeleteBook(book)}
+                >
+                  {isDeleting ? 'Deleting...' : 'Yes, delete'}
+                </button>
+                <button
+                  type={'button'}
+                  className={'admin-delete__btn admin-delete__btn--cancel'}
+                  disabled={isDeleting}
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    setDeleteError(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </>;
   };
 
@@ -145,6 +278,16 @@ const Book: React.FC = () => {
 
               <div className={'discription__photo'}>
                 <img className={'discription__photo__img'} src={book.photo} alt={'Book photo'}/>
+
+                {user && (
+                  <button
+                    type={'button'}
+                    className={`discription__favorite${isFavoriteBook ? ' discription__favorite--active' : ''}`}
+                    onClick={() => handleToggleFavorite(book.bookId)}
+                    title={isFavoriteBook ? 'Remove from favorites' : 'Add to favorite'}
+                    aria-label={isFavoriteBook ? 'Remove from favorites' : 'Add to favorite'}
+                  />
+                )}
               </div>
 
               <div className={'discription__content'}>
@@ -225,6 +368,51 @@ const Body = styled.main`
 
       @media (max-width: 520px) {
         display: none;
+      }
+    }
+
+    &__photo {
+      position: relative;
+      display: flex;
+      height: fit-content;
+    }
+
+    &__favorite {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      display: flex;
+      width: 56px;
+      height: 56px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      background: url(${favoriteButton}) no-repeat center / contain;
+      transition: background-image 0.2s ease;
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: url(${favoriteButtonActive}) no-repeat center / contain;
+        }
+      }
+
+      &--active {
+        background: url(${favoriteButtonActive}) no-repeat center / contain;
+      }
+
+      @media (max-width: 960px) {
+        top: 16px;
+        left: 16px;
+        width: 44px;
+        height: 44px;
+      }
+
+      @media (max-width: 580px) {
+        top: 12px;
+        left: 12px;
+        width: 36px;
+        height: 36px;
       }
     }
 
@@ -400,6 +588,86 @@ const Body = styled.main`
 
     &__label {
       font-size: 14px;
+    }
+  }
+
+  .admin-delete {
+    margin-top: 28px;
+
+    &__trigger {
+      padding: 9px 18px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(195, 0, 82, 0.45);
+      background: transparent;
+      color: #c30052;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: rgba(195, 0, 82, 0.08);
+          border-color: #c30052;
+        }
+      }
+    }
+
+    &__confirm {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: rgba(195, 0, 82, 0.06);
+      border: 1px solid rgba(195, 0, 82, 0.28);
+    }
+
+    &__text {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 20px;
+      color: var(--dark_blue);
+    }
+
+    &__error {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: #c30052;
+    }
+
+    &__actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    &__btn {
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+
+      &--danger {
+        background: #c30052;
+        color: #ffffff;
+      }
+
+      &--cancel {
+        background: #e4e7ec;
+        color: var(--dark_blue);
+      }
     }
   }
 `;

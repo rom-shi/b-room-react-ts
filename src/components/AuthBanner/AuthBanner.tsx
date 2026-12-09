@@ -1,7 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
-import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { loadUserThunk } from '../../store/reducers/user';
+import { useAppSelector } from '../../store/hooks';
 import scrollToTop from '../ScrollToTop/ScrollToTop';
 import ULink from '../UI/Link/ULink';
 import castle from '../../assets/castle.webp';
@@ -11,13 +10,6 @@ const AuthBanner: React.FC = () => {
   const { user } = useAppSelector((state) => state.userSlice);
 
   if (user) return null;
-
-  const dispatch = useAppDispatch();
-
-  const handleAuth = () => {
-    dispatch(loadUserThunk());
-    scrollToTop();
-  };
 
   return (
     <Body>
@@ -34,8 +26,8 @@ const AuthBanner: React.FC = () => {
               Authorize now and&nbsp;discover the&nbsp;fabulous world of&nbsp;books
             </p>
 
-            <div onClick={handleAuth}>
-              <ULink to={'#'} text={'Login me!'} view={'primary'} width={'long'} />
+            <div onClick={scrollToTop}>
+              <ULink to={'/login'} text={'Login me!'} view={'primary'} width={'long'} />
             </div>
           </div>
         </div>

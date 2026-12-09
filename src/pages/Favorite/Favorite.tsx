@@ -11,11 +11,13 @@ const Favorite: React.FC = () => {
   const dispatch = useAppDispatch();
 
   const { user } = useAppSelector((state) => state.userSlice);
-  const { favoriteBooks, status } = useAppSelector((state) => state.bookSlice);
+  const { favoriteBooks, favoriteStatus: status } = useAppSelector((state) => state.bookSlice);
 
   useEffect(() => {
-    dispatch(getFavoriteBooksThunk(user?.favoriteBooks));
-  }, []);
+    if (user?.userId) {
+      dispatch(getFavoriteBooksThunk());
+    }
+  }, [dispatch, user?.userId]);
 
   if (status === 'loading') {
     return (
@@ -40,7 +42,7 @@ const Favorite: React.FC = () => {
         <meta name={'description'} content={'Ваш отложенные книги'} />
       </Helmet>
 
-      {user?.favoriteBooks.length !== 0
+      {favoriteBooks.length !== 0
         ? <FullFavorite>
           <h2 className={'title'}>Favorite</h2>
 
@@ -61,7 +63,7 @@ export default Favorite;
 const Body = styled.main`
   display: flex;
   justify-content: center;
-  min-height: calc(100vh - 112px - 294px);
+  min-height: calc(100vh - 458px);
   padding: 0 16px;
 `;
 

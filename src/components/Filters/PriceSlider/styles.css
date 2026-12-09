@@ -27,6 +27,29 @@
   }
 }
 
+.container.container--empty {
+  height: auto;
+  left: 0px;
+  min-width: 148px;
+  padding: 21px 23px;
+  right: auto;
+  width: max-content;
+}
+
+@media screen and (max-width: 600px) {
+  .container.container--empty {
+    top: 52px;
+  }
+}
+
+.slider__no-connection {
+  color: var(--dark_grey);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
 .slider {
   position: relative;
   width: calc(100% - 34px);

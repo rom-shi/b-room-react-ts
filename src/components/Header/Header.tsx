@@ -1,8 +1,9 @@
-import { useCallback, useRef } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { reqQuery } from '../../store/reducers/request';
+import { reqPagination, reqQuery } from '../../store/reducers/request';
+import { isCatalogRoute } from '../../utils/catalogSearchParams';
 import ULink from '../UI/Link/ULink';
 import logo from '../../assets/logo-header.svg';
 import searchIco from '../../assets/search-ico.svg';
@@ -14,38 +15,55 @@ import userIco from '../../assets/button_user.svg';
 const Header: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const user = useAppSelector((state) => state.userSlice.user);
   const cartBooks = useAppSelector((state) => state.cartSlice.cartItems);
+  const selectedQuery = useAppSelector((state) => state.requestSlice.selectedQuery);
 
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [searchValue, setSearchValue] = useState<string>(selectedQuery);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleQueryFind = (e: React.ChangeEvent<HTMLInputElement>) => {
-    navigate('catalog');
-    dispatch(reqQuery({ query: e.target.value.trim() }));
-  };
+  const cartPositionsCount = cartBooks.reduce(
+    (sum, item) => sum + (item.hardCoverCount > 0 ? 1 : 0) + (item.paperCoverCount > 0 ? 1 : 0),
+    0,
+  );
 
-  const debounce = (func: (e: React.ChangeEvent<HTMLInputElement>) => void) => {
-    let timer: ReturnType<typeof setTimeout> | null;
+  useEffect(() => {
+    setSearchValue(selectedQuery);
+  }, [selectedQuery]);
 
-    // eslint-disable-next-line
-    return function name(...args: any) {
-      if (args[0].target.value.trim() === '') return;
-      const context = timer;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        func.apply(context, args);
-      }, 500);
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
     };
-  };
+  }, []);
 
-  const debounceQuery = useCallback(debounce(handleQueryFind), []);
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value;
+    setSearchValue(rawValue);
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      const trimmed = rawValue.trim();
+
+      dispatch(reqQuery({ query: trimmed }));
+      dispatch(reqPagination(0));
+
+      if (!isCatalogRoute(window.location.pathname) && trimmed.length > 0) {
+        navigate(`/catalog?search=${encodeURIComponent(trimmed)}`);
+      }
+    }, 500);
+  };
 
   const getPageName = () => {
-    const pathName = window.location.pathname;
-
-    switch (pathName) {
+    switch (location.pathname) {
     case '/': return 'Catalog';
     case '/cart': return 'Cart';
     case '/signup': return 'Sign Up';
@@ -58,11 +76,13 @@ const Header: React.FC = () => {
   };
 
   const clearInput = () => {
-    if (inputRef.current == null) return;
-    inputRef.current.value = '';
-
-    navigate('catalog');
-    dispatch(reqQuery({ query: inputRef.current.value }));
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setSearchValue('');
+    dispatch(reqQuery({ query: '' }));
+    dispatch(reqPagination(0));
   };
 
   return (
@@ -76,12 +96,16 @@ const Header: React.FC = () => {
           <div className={'header__input'}>
             <img className={'header__input__ico'} src={searchIco} alt='search icon' />
 
-            <input className={'header__input__body'} placeholder={'Search in catalog'} onChange={debounceQuery} ref={inputRef} />
+            <input
+              className={'header__input__body'}
+              placeholder={'Search in catalog'}
+              value={searchValue}
+              onChange={handleInputChange}
+            />
 
-            {
-              inputRef.current !== null && inputRef.current.value.length > 0 &&
-              <img className={'header__input__clear'} src={clearIco} alt={'search icon'} onClick={clearInput} />
-            }
+            {searchValue.length > 0 && (
+              <img className={'header__input__clear'} src={clearIco} alt={'clear search'} onClick={clearInput} />
+            )}
           </div>
         </div>
 
@@ -89,7 +113,7 @@ const Header: React.FC = () => {
           ? <nav className={'header__navbar'}>
             <NavLink to={'/cart'} className={'header__navbar__cart'}>
               Cart
-              {cartBooks.length !== 0 && <div className={'cart__position'}>{cartBooks.length}</div>}
+              {cartPositionsCount !== 0 && <div className={'cart__position'}>{cartPositionsCount}</div>}
             </NavLink>
 
             <NavLink to={'/favorite'} className={'header__navbar__favorite'}>Favorite</NavLink>
@@ -107,12 +131,16 @@ const Header: React.FC = () => {
       <div className={'header__input__mobile'}>
         <img className={'header__input__ico'} src={searchIco} alt={'search icon'} />
 
-        <input className={'header__input__body'} placeholder={'Search in catalog'} onChange={debounceQuery} />
+        <input
+          className={'header__input__body'}
+          placeholder={'Search in catalog'}
+          value={searchValue}
+          onChange={handleInputChange}
+        />
 
-        {
-          inputRef.current !== null && inputRef.current.value.length > 0 &&
-          <img className={'header__input__clear'} src={clearIco} alt={'search icon'} onClick={clearInput} />
-        }
+        {searchValue.length > 0 && (
+          <img className={'header__input__clear'} src={clearIco} alt={'clear search'} onClick={clearInput} />
+        )}
       </div>
     </Body>
   );

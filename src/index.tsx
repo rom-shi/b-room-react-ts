@@ -6,7 +6,6 @@ import { HelmetProvider } from 'react-helmet-async';
 import { Provider } from 'react-redux';
 import { store } from './store/store';
 import App from './App';
-import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 
 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
 const container = document.getElementById('root-book')!;
@@ -23,5 +22,3 @@ root.render(
     </BrowserRouter>
   </React.StrictMode>,
 );
-
-serviceWorkerRegistration.register();

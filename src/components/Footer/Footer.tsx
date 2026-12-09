@@ -2,6 +2,8 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { YMaps, Map, FullscreenControl, ZoomControl } from '@pbe/react-yandex-maps';
 import styled from 'styled-components';
 import { logoutUser } from '../../store/reducers/user';
+import { clearCart } from '../../store/reducers/cart';
+import { logoutUserApi } from '../../api/services/users';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import logo from '../../assets/logo-footer.svg';
 import { useScreenSize } from '../../hooks/useScreenSize';
@@ -15,9 +17,15 @@ const Footer: React.FC = () => {
 
   const [, widthHook] = useScreenSize();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutUserApi();
+    } catch (error) {
+      console.error('Error >> ', error);
+    }
     localStorage.removeItem('token');
     scrollToTop();
+    dispatch(clearCart());
     dispatch(logoutUser());
     navigate('/');
   };
@@ -48,6 +56,8 @@ const Footer: React.FC = () => {
           {user && <NavLink to={'/favorite'} onClick={scrollToTop} className={'footer-link'}>Favorite</NavLink>}
 
           {user && <NavLink to={'/profile'} onClick={scrollToTop} className={'footer-link'}>My Account</NavLink>}
+
+          {user && user.role === 'admin' && <NavLink to={'/catalog/addnewbook'} onClick={scrollToTop} className={'footer-link'}>Add new book</NavLink>}
 
           {user && <NavLink to={'#'} onClick={handleLogout} className={'footer-link'}>Log out</NavLink>}
         </div>
@@ -82,6 +92,8 @@ const Footer: React.FC = () => {
           {user && <NavLink to={'/favorite'} onClick={scrollToTop} className={'footer-link'}>Favorite</NavLink>}
 
           {user && <NavLink to={'/profile'} onClick={scrollToTop} className={'footer-link'}>My Account</NavLink>}
+
+          {user && user.role === 'admin' && <NavLink to={'/catalog/addnewbook'} onClick={scrollToTop} className={'footer-link'}>Add new book</NavLink>}
 
           {user && <NavLink to={'#'} onClick={handleLogout} className={'footer-link'}>Log out</NavLink>}
         </div>
@@ -180,7 +192,7 @@ const Wrapper = styled.footer`
     margin: 0;
     margin-bottom: 5px;
     text-decoration: none;
-    width: 130px;
+    width: 145px;
   }
 
   .active {

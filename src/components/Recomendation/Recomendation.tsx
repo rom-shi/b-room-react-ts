@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import { getRecomendationBooks } from '../../api/servicesTest/getRecomendationBooks';
+import { getRecommendationsApi } from '../../api/services/books';
 import { BookModel } from '../../models/book';
 import Book from '../Book/Book';
 import scrollToTop from '../ScrollToTop/ScrollToTop';
@@ -13,15 +13,21 @@ const Recomendation: React.FC<ILocalBook> = ({ thisBook }) => {
   const [recomendationBook, setRecomendationBook] = useState<BookModel[]>([]);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
-        const resp = await getRecomendationBooks(thisBook);
-        setRecomendationBook(resp);
+        const resp = await getRecommendationsApi(thisBook);
+        if (active) {
+          setRecomendationBook(resp);
+        }
       } catch (error) {
-        console.error('Error gerRecomendation >> ', error);
+        console.error('Error getRecomendation >> ', error);
       }
     })();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [thisBook]);
 
   return (
     <>
@@ -30,10 +36,10 @@ const Recomendation: React.FC<ILocalBook> = ({ thisBook }) => {
         <h3 className={'recomentation__title'}>Recomendation</h3>
 
         <div className={'recomentation__content'}>
-          {recomendationBook?.map((book, index) => (
+          {recomendationBook.map((book) => (
             <Book
               book={book}
-              key={index}
+              key={book.bookId}
               onClick={() => scrollToTop()}
             />
           ))}
@@ -54,7 +60,7 @@ const Body = styled.section`
     font-size: 40px;
     line-height: 60px;
     margin: 0 0 50px;
-    color: var(--dark__blue);
+    color: var(--dark_blue);
 
     @media screen and (max-width: 520px) {
       font-size: 32px;
@@ -66,5 +72,11 @@ const Body = styled.section`
     display: flex;
     flex-wrap: wrap;
     gap: 16px;
+
+    @media screen and (max-width: 700px) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
   }
 `;

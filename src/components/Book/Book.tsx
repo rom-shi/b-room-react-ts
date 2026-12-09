@@ -2,9 +2,10 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { putCart } from '../../store/reducers/cart';
+import { syncAddToCart } from '../../store/reducers/cart';
 import { addFavoriteBook, removeFavoriteBook } from '../../store/reducers/user';
-import { BookModel } from '../../models/book';
+import { toggleFavoriteBookApi } from '../../api/services/users';
+import { BookModel, getBookVariant } from '../../models/book';
 import StarCounter from './StarCounter/StarCounter';
 import BookButton from './Button/BookButton';
 import ULink from '../UI/Link/ULink';
@@ -30,9 +31,26 @@ const Book: React.FC<IBook> = ({ book }) => {
   const thisBook = !!cartBooks.filter((item) => item.cartId === book.bookId)[0];
   const isFavoriteBook = user?.favoriteBooks.includes(book.bookId);
 
+  const hardVariant = getBookVariant(book, 'hard');
+  const paperVariant = getBookVariant(book, 'paper');
+  const activeVariant =
+    (hardVariant?.available ? hardVariant : undefined) ??
+    (paperVariant?.available ? paperVariant : undefined);
+
+  const hasVariants = Boolean(book.variants && book.variants.length > 0);
+  const cardAvailable = hasVariants ? Boolean(activeVariant) : book.available;
+  const cardPrice = activeVariant ? activeVariant.price : (book.hardPrice || book.paperPrice);
+  const cardCoverView = activeVariant?.coverType ?? 'hard';
+
   const handleAddToCart = (id: string, available: boolean) => {
     if (!available) return;
-    dispatch(putCart({ id, view: 'hard' }));
+    dispatch(
+      syncAddToCart({
+        bookId: id,
+        view: cardCoverView,
+        variantId: activeVariant?.variantId,
+      }),
+    );
   };
 
   const handleAddFavorite = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
@@ -43,6 +61,8 @@ const Book: React.FC<IBook> = ({ book }) => {
     } else {
       dispatch(addFavoriteBook({ id }));
     }
+
+    toggleFavoriteBookApi(id).catch(() => undefined);
   };
 
   return (
@@ -71,10 +91,10 @@ const Book: React.FC<IBook> = ({ book }) => {
       {thisBook
         ? <ULink to={'/cart'} text={'Added to cart'} view={'book'} width={'long'} />
         : <BookButton
-          available={book.available}
-          onClick={() => handleAddToCart(book.bookId, book.available)}
-          title={book.available ? `$ ${(book.hardPrice * 100).toFixed(2)} USD` : 'Not available'}
-          view={book.available ? '' : 'not-availble'}
+          available={cardAvailable}
+          onClick={() => handleAddToCart(book.bookId, cardAvailable)}
+          title={cardAvailable ? `$ ${(cardPrice * 100).toFixed(2)} USD` : 'Not available'}
+          view={cardAvailable ? '' : 'not-availble'}
         />
       }
     </Body>
@@ -111,6 +131,7 @@ const Body = styled.div<IStylesProps>`
       margin-bottom: 30px;
       position: relative;
       cursor: pointer;
+      background-position: 50% 0%;
 
       @media screen and (max-width: 960px) {
         margin-bottom: 16px;
@@ -137,21 +158,19 @@ const Body = styled.div<IStylesProps>`
         height: 32px;
       }
 
-      :hover {
-        background: url(${favoriteButtonActive});
-        transition: all 0.2s;
-        background-size: contain;
-      }
-      
-    ${(props) => {
-      if (props.isFavorite) {
-        return css`
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
           background: url(${favoriteButtonActive});
+          transition: all 0.2s;
           background-size: contain;
-        `;
+        }
       }
-    }}
-  }
+
+      ${(props) => props.isFavorite && css`
+        background: url(${favoriteButtonActive});
+        background-size: contain;
+      `}
+    }
 
     &__attributies {
       display: flex;

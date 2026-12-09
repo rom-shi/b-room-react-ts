@@ -4,8 +4,10 @@ import { Routes, Route } from 'react-router-dom';
 import { useAppDispatch } from './store/hooks';
 import { loadUserThunk } from './store/reducers/user';
 import { loadGenreThunk } from './store/reducers/book';
+import { hydrateOrMergeCartThunk } from './store/reducers/cart';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 
+import AddBook from './pages/AddBook/AddBook';
 import Book from './pages/Book/Book';
 import Cart from './pages/Cart/Cart';
 import Catalog from './pages/Catalog/Catalog';
@@ -30,6 +32,7 @@ const App: React.FC = () => {
           dispatch(loadUserThunk());
         }
 
+        dispatch(hydrateOrMergeCartThunk());
         dispatch(loadGenreThunk());
       } catch (error) {
         if (error instanceof AxiosError) {
@@ -54,6 +57,7 @@ const App: React.FC = () => {
           <Route element={<RequireAuth />}>
             <Route path='profile' element={<Profile />} />
             <Route path='favorite' element={<Favorite />} />
+            <Route path='catalog/addnewbook' element={<AddBook />} />
           </Route>
 
           <Route path='*' element={<NotFound />} />

@@ -3,7 +3,8 @@ import styled from 'styled-components';
 import { useNavigate } from 'react-router';
 import { Helmet } from 'react-helmet-async';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { getCartBooksThunk } from '../../store/reducers/book';
+import { loadCartThunk } from '../../store/reducers/cart';
+import { getBookVariant } from '../../models/book';
 import EmptyCart from './EmptyCart';
 import ULink from '../../components/UI/Link/ULink';
 import BookCounter from '../../components/BookCounter/BookCounter';
@@ -16,29 +17,37 @@ const Cart: React.FC = () => {
 
   const { user } = useAppSelector((state) => state.userSlice);
   const { cartItems } = useAppSelector((state) => state.cartSlice);
-  const { cartBooks, status } = useAppSelector((state) => state.bookSlice);
+  const { cartBooks, cartBooksStatus: status } = useAppSelector((state) => state.bookSlice);
 
   const [total, setTotal] = useState<number>(0);
 
   useEffect(() => {
-    const ids = cartItems.map((item) => item.cartId);
-    dispatch(getCartBooksThunk(ids));
-  }, []);
+    dispatch(loadCartThunk());
+  }, [dispatch, user?.userId]);
 
   useEffect(() => {
-    setTotal(0);
-
-    if (cartBooks.length === 0 || cartBooks.length !== cartItems.length) return;
-
-    for (let i = 0; i < cartBooks.length; i++) {
-      setTotal((state) => (state +
-        (cartBooks[i].hardPrice * cartItems[i].hardCoverCount) +
-        (cartBooks[i].paperPrice * cartItems[i].paperCoverCount)
-      ));
+    if (cartItems.length === 0 || cartBooks.length === 0) {
+      setTotal(0);
+      return;
     }
+
+    let nextTotal = 0;
+    for (const cartEntry of cartItems) {
+      const book = cartBooks.find((b) => b.bookId === cartEntry.cartId);
+      if (!book) continue;
+
+      const hardPrice = getBookVariant(book, 'hard')?.price ?? book.hardPrice;
+      const paperPrice = getBookVariant(book, 'paper')?.price ?? book.paperPrice;
+
+      nextTotal +=
+        hardPrice * cartEntry.hardCoverCount +
+        paperPrice * cartEntry.paperCoverCount;
+    }
+
+    setTotal(nextTotal);
   }, [cartItems, cartBooks]);
 
-  if (status === 'loading') {
+  if (status === 'loading' && cartBooks.length === 0 && cartItems.length > 0) {
     return (
       <Body>
         <Loader/>
@@ -54,6 +63,8 @@ const Cart: React.FC = () => {
     );
   }
 
+  const activeBookIds = new Set(cartItems.map((entry) => entry.cartId));
+
   return (
     <Body>
       <Helmet>
@@ -63,8 +74,13 @@ const Cart: React.FC = () => {
 
       {cartItems.length !== 0
         ? <FullCart>
-          {cartBooks?.map((item) => {
-            if (!cartItems.map((item) => item.cartId).includes(item.bookId)) return;
+          {cartBooks.map((item) => {
+            if (!activeBookIds.has(item.bookId)) return null;
+
+            const paperVariant = getBookVariant(item, 'paper');
+            const hardVariant = getBookVariant(item, 'hard');
+            const paperPrice = paperVariant?.price ?? item.paperPrice;
+            const hardPrice = hardVariant?.price ?? item.hardPrice;
 
             return (
               <div className={'item'} key={item.bookId}>
@@ -77,17 +93,31 @@ const Cart: React.FC = () => {
 
                   <h3 className={'item__author'}>{item.author}</h3>
 
-                  <p className={'item__price__label'}>Paperback</p>
+                  <p className={'item__price__label'}>
+                    Paperback {paperVariant?.sku ? `(${paperVariant.sku})` : ''}
+                  </p>
 
-                  <BookCounter id={item.bookId} view={'paper'} />
+                  <BookCounter
+                    id={item.bookId}
+                    view={'paper'}
+                    variantId={paperVariant?.variantId}
+                    variant={paperVariant}
+                  />
 
-                  <h3 className={'item__price'}>$ {(item.paperPrice * 100).toFixed(2)} USD</h3>
+                  <h3 className={'item__price'}>$ {(paperPrice * 100).toFixed(2)} USD</h3>
 
-                  <p className={'item__price__label'}>Hardcover</p>
+                  <p className={'item__price__label'}>
+                    Hardcover {hardVariant?.sku ? `(${hardVariant.sku})` : ''}
+                  </p>
 
-                  <BookCounter id={item.bookId} view={'hard'} />
+                  <BookCounter
+                    id={item.bookId}
+                    view={'hard'}
+                    variantId={hardVariant?.variantId}
+                    variant={hardVariant}
+                  />
 
-                  <h3 className={'item__price'}>$ {(item.hardPrice * 100).toFixed(2)} USD</h3>
+                  <h3 className={'item__price'}>$ {(hardPrice * 100).toFixed(2)} USD</h3>
                 </div>
               </div>
             );
@@ -115,7 +145,7 @@ export default Cart;
 const Body = styled.main`
   display: flex;
   justify-content: center;
-  min-height: calc(100vh - 422px);
+  min-height: calc(100vh - 458px);
   padding: 0 16px;
 
   @media screen and (max-width: 1024px) {
@@ -178,18 +208,6 @@ const FullCart = styled.section`
 
     &__title {
       margin: 0;
-    }
-
-    &__title__author {
-
-    }
-
-    &__title__counter {
-      
-    }
-
-    &__title__price {
-
     }
   }
 

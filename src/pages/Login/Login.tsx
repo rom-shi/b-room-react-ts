@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-// import { yupResolver } from '@hookform/resolvers/yup';
+import { yupResolver } from '@hookform/resolvers/yup';
 import { AxiosError } from 'axios';
-// import * as yup from 'yup';
+import * as yup from 'yup';
 import { useAppDispatch } from '../../store/hooks';
-import { loadUserThunk } from '../../store/reducers/user';
-// import { loginUser } from '../../api/services/users';
-// import { LoginModel } from '../../models/loginForm';
+import { isNetworkOrGatewayError } from '../../utils/networkStatus';
+import { putUser } from '../../store/reducers/user';
+import { hydrateOrMergeCartThunk } from '../../store/reducers/cart';
+import { loginUser } from '../../api/services/users';
+import { SignupModel } from '../../models/signUpForm';
 import UButton from '../../components/UI/Button/UButton';
 import UInput from '../../components/UI/Input/UInput';
 import scrollToTop from '../../components/ScrollToTop/ScrollToTop';
@@ -26,24 +28,20 @@ const constans = {
   labelPassword: 'Enter your password',
 };
 
-// const warningEmail = {
-//   email: 'Wrong email',
-//   max: 'Email too long, get another',
-//   required: 'Need email',
-// };
+const warningEmail = {
+  email: 'Wrong email',
+  required: 'Need email',
+};
 
-// const warningPassword = {
-//   matches: 'Password must contain at least 1 lowercase letter,
-//    at least 1 uppercase letter, and 1 special character',
-//   min: 'Password shoud be min 6 charactes',
-//   required: 'Need password',
-// };
+const warningPassword = {
+  required: 'Need password',
+};
 
-// const loginSchema = yup.object({
-//   email: yup.string().email(warningEmail.email).required(warningEmail.required),
-//   password: yup.string().required(warningPassword.required),
-//   replay: yup.string(),
-// });
+const loginSchema = yup.object().shape({
+  email: yup.string().trim().email(warningEmail.email).required(warningEmail.required),
+  password: yup.string().required(warningPassword.required),
+  replay: yup.string().default(''),
+});
 
 interface ILocation {
   from: {
@@ -56,15 +54,16 @@ const Login: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const location = useLocation();
+  const [serverError, setServerError] = useState<string>('');
 
-  const from: ILocation = location.state as ILocation || { from: { pathname: '/' } };
+  const from: ILocation = (location.state as ILocation) || { from: { pathname: '/' } };
 
   const {
     handleSubmit,
     register,
     formState: { errors },
-  } = useForm({
-    // resolver: yupResolver(loginSchema),
+  } = useForm<SignupModel>({
+    resolver: yupResolver(loginSchema),
     defaultValues: {
       email: '',
       password: '',
@@ -72,19 +71,29 @@ const Login: React.FC = () => {
     },
   });
 
-  // const onSubmit = async (data: LoginModel) => {
-  const onSubmit = async () => {
+  const onSubmit = async (data: SignupModel) => {
+    setServerError('');
     try {
-      // const response = await loginUser(data);
-      // dispatch(putUser(response.data.user));
-      dispatch(loadUserThunk());
-
+      const response = await loginUser({
+        email: data.email,
+        password: data.password,
+      });
+      dispatch(putUser(response.data.user));
+      await dispatch(hydrateOrMergeCartThunk());
       navigate(from.from.pathname, { replace: true });
-    } catch (e) {
-      if (e instanceof AxiosError) {
-        const { response } = e as AxiosError;
-        return console.error('Error App >>> ', response?.data);
+    } catch (error) {
+      console.error('Error >> ', error);
+
+      if (error instanceof AxiosError) {
+        if (isNetworkOrGatewayError(error)) {
+          setServerError('No connection');
+          return;
+        }
+        const errData = error.response?.data as { message?: string } | undefined;
+        setServerError(errData?.message || 'Invalid email or password');
+        return;
       }
+      setServerError('Failed to log in. Please try again.');
     }
   };
 
@@ -105,6 +114,7 @@ const Login: React.FC = () => {
           placeholder={constans.placeholderEmail}
           register={register}
           regtxt={'email'}
+          autoComplete={'email'}
         />
 
         <UInput
@@ -115,7 +125,10 @@ const Login: React.FC = () => {
           register={register}
           regtxt={'password'}
           type={'password'}
+          autoComplete={'current-password'}
         />
+
+        {serverError && <p className={'login-form__error'}>{serverError}</p>}
 
         <UButton text={'Log In'} view={'primary'} />
       </form>
@@ -133,9 +146,11 @@ const Body = styled.main`
   margin: 90px auto 80px;
   padding: 0 calc((1.3% - 9px) * 8);
   max-width: var(--width_content);
+  min-height: calc(100vh - 568px);
 
   @media screen and (max-width: 1024px) {
     padding: 0 16px;
+    min-height: auto;
   }
 
   @media screen and (max-width: 560px) {
@@ -147,7 +162,7 @@ const Body = styled.main`
     font-weight: 700;
     font-size: 40px;
     line-height: 60px;
-    color:  var(--dark);
+    color: var(--dark);
     max-width: 413px;
     width: 100%;
 
@@ -168,13 +183,25 @@ const Body = styled.main`
       }
     }
 
+    &__error {
+      margin: 0 0 20px 0;
+      font-weight: 500;
+      font-size: 14px;
+      line-height: 22px;
+      color: #c30052;
+    }
+
     &__picture {
       display: flex;
       max-width: 612px;
       max-height: 522px;
-      height: 45.7%;
       min-width: 390px;
       margin-left: 20px;
+      /* margin-top: auto; */
+      
+      @media screen and (max-width: 700px) {
+        height: 45.7%;
+      }
 
       @media screen and (max-width: 700px) {
         min-width: auto;

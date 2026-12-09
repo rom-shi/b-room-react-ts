@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -7,7 +7,9 @@ import styled from 'styled-components';
 import * as yup from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useAppDispatch } from '../../store/hooks';
+import { isNetworkOrGatewayError } from '../../utils/networkStatus';
 import { putUser } from '../../store/reducers/user';
+import { hydrateOrMergeCartThunk } from '../../store/reducers/cart';
 import { registerUser } from '../../api/services/users';
 import UInput from '../../components/UI/Input/UInput';
 import UButton from '../../components/UI/Button/UButton';
@@ -28,7 +30,8 @@ const constans = {
   labelReplay: 'Repeat your password without errors',
 };
 
-const regexPassword = /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[*!@#$%^&*(){}:;<>,.?~_=|-]).{4,16}$/;
+const regexPassword =
+  /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[*!@#$%^&*(){}:;<>,.?~_=|+\-[\]/\\]).{6,64}$/;
 
 const warningEmail = {
   email: 'Wrong email',
@@ -36,29 +39,41 @@ const warningEmail = {
   required: 'Need email',
 };
 const warningPassword = {
-  matches: 'Password must contain at least 1 lowercase letter, at least 1 uppercase letter, and 1 special character',
-  min: 'Password shoud be min 6 charactes',
+  matches:
+    'Password must contain at least 1 lowercase letter, 1 uppercase letter, 1 digit, and 1 special character',
+  min: 'Password should be min 6 characters',
   required: 'Need password',
 };
 
 const signupSchema = yup.object().shape({
-  email: yup.string().email(warningEmail.email).max(30, warningEmail.max)
+  email: yup
+    .string()
+    .trim()
+    .email(warningEmail.email)
+    .max(100, warningEmail.max)
     .required(warningEmail.required),
-  password: yup.string().matches(regexPassword, warningPassword.matches)
-    .min(6, warningPassword.min).required(warningPassword.required),
-  replay: yup.string().oneOf([yup.ref('password'), null], 'Passwords must match'),
+  password: yup
+    .string()
+    .min(6, warningPassword.min)
+    .matches(regexPassword, warningPassword.matches)
+    .required(warningPassword.required),
+  replay: yup
+    .string()
+    .oneOf([yup.ref('password')], 'Passwords must match')
+    .required('Passwords must match'),
 });
 
 const Signup: React.FC = () => {
   scrollToTop();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const [serverError, setServerError] = useState<string>('');
 
   const {
     handleSubmit,
     register,
     formState: { errors },
-  } = useForm({
+  } = useForm<SignupModel>({
     resolver: yupResolver(signupSchema),
     defaultValues: {
       email: '',
@@ -68,19 +83,28 @@ const Signup: React.FC = () => {
   });
 
   const onSubmit = async (data: SignupModel) => {
+    setServerError('');
     try {
       if (data.password !== data.replay) return;
 
       const response = await registerUser(data);
 
       dispatch(putUser(response.data.user));
+      await dispatch(hydrateOrMergeCartThunk());
       navigate('/');
-    } catch (e) {
-      if (e instanceof AxiosError) {
-        const { response } = e as AxiosError;
-        return console.error('Error SignUp >>> ', response?.data);
+    } catch (error) {
+      console.error('Error >> ', error);
+
+      if (error instanceof AxiosError) {
+        if (isNetworkOrGatewayError(error)) {
+          setServerError('No connection');
+          return;
+        }
+        const errData = error.response?.data as { message?: string } | undefined;
+        setServerError(errData?.message || 'Registration failed');
+        return;
       }
-      // alert('UNEXPECTED');
+      setServerError('Unexpected error during sign up');
     }
   };
 
@@ -101,6 +125,7 @@ const Signup: React.FC = () => {
           placeholder={constans.placeholderEmail}
           register={register}
           regtxt={'email'}
+          autoComplete={'email'}
         />
 
         <UInput
@@ -110,6 +135,8 @@ const Signup: React.FC = () => {
           placeholder={constans.placeholderPassword}
           register={register}
           regtxt={'password'}
+          type={'password'}
+          autoComplete={'new-password'}
         />
 
         <UInput
@@ -119,9 +146,13 @@ const Signup: React.FC = () => {
           placeholder={constans.placeholderPasswordReplay}
           register={register}
           regtxt={'replay'}
+          type={'password'}
+          autoComplete={'new-password'}
         />
 
-        <UButton text={'Sing Up'} view={'primary'} />
+        {serverError && <p className={'signup-form__error'}>{serverError}</p>}
+
+        <UButton text={'Sign Up'} view={'primary'} />
       </form>
 
       <img className={'signup-form__picture'} src={mainPicture} alt={'Signup picture'} />
@@ -137,8 +168,10 @@ const Body = styled.main`
   margin: 90px auto 80px;
   padding: 0 calc((1.3% - 9px) * 8);
   max-width: var(--width_content);
+  min-height: calc(100vh - 568px);
 
   @media screen and (max-width: 1024px) {
+    min-height: auto;
     padding: 0 16px;
   }
 
@@ -151,7 +184,7 @@ const Body = styled.main`
     font-weight: 700;
     font-size: 40px;
     line-height: 60px;
-    color:  var(--dark);
+    color: var(--dark);
     max-width: 413px;
     width: 100%;
 
@@ -163,7 +196,7 @@ const Body = styled.main`
       font-weight: 700;
       font-size: 40px;
       line-height: 60px;
-      color:  var(--dark);
+      color: var(--dark);
       margin: 0;
       margin-bottom: 60px;
 
@@ -173,13 +206,21 @@ const Body = styled.main`
       }
     }
 
+    &__error {
+      margin: 0 0 20px 0;
+      font-weight: 500;
+      font-size: 14px;
+      line-height: 22px;
+      color: #c30052;
+    }
+
     &__picture {
       display: flex;
       max-width: 612px;
       max-height: 522px;
       height: 45.7%;
       min-width: 390px;
-      padding-left:20px;
+      padding-left: 20px;
 
       @media screen and (max-width: 700px) {
         min-width: auto;

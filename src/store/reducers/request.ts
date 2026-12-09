@@ -1,22 +1,27 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { IRequestState } from '../../models/request';
+import {
+  DEFAULT_REQUEST_STATE,
+  isCatalogRoute,
+  parseCatalogSearchParams,
+} from '../../utils/catalogSearchParams';
 
-const initialState: IRequestState = {
-  currentPage: 0,
-  noLimit: false,
-  pageSize: 4,
-  selectedGenres: [],
-  selectedMaxPrice: 0,
-  selectedMinPrice: 0,
-  selectedOrder: 'DESC',
-  selectedQuery: '',
-  selectedSort: 'rating',
+const getInitialRequestState = (): IRequestState => {
+  if (typeof window !== 'undefined' && isCatalogRoute(window.location.pathname)) {
+    return parseCatalogSearchParams(window.location.search);
+  }
+  return DEFAULT_REQUEST_STATE;
 };
+
+const initialState: IRequestState = getInitialRequestState();
 
 const request = createSlice({
   name: 'request',
   initialState,
   reducers: {
+    hydrateRequestFromUrl(_state, action: PayloadAction<IRequestState>) {
+      return action.payload;
+    },
     reqGenres(state, action: PayloadAction<{ genresId: string[] }>) {
       state.selectedGenres = action.payload.genresId;
     },
@@ -52,12 +57,13 @@ const request = createSlice({
       state.noLimit = !state.noLimit;
     },
     resetFilters() {
-      return initialState;
+      return DEFAULT_REQUEST_STATE;
     },
   },
 });
 
 export const {
+  hydrateRequestFromUrl,
   reqGenres,
   reqNoLimit,
   reqOrder,
