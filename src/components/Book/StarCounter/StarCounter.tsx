@@ -95,7 +95,7 @@ const Body = styled.div<IStyledProps>`
       width: 26px;
       height: 26px;
       cursor: ${(props) => (props.interactive ? 'pointer' : 'auto')};
-      background: url(${star});
+      background: url("${star}");
       background-size: cover;
       transition: transform 0.12s ease;
 
@@ -114,7 +114,7 @@ const Body = styled.div<IStyledProps>`
       width: 26px;
       height: 26px;
       cursor: ${(props) => (props.interactive ? 'pointer' : 'auto')};
-      background: url(${starFilled});
+      background: url("${starFilled}");
       background-size: cover;
       transition: transform 0.12s ease;
 

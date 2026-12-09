@@ -14,6 +14,7 @@ export default defineConfig({
   build: {
     outDir: 'build',
     sourcemap: false,
+    assetsInlineLimit: 0,
   },
   test: {
     globals: true,

@@ -38,7 +38,7 @@ const Body = styled.section`
   margin-bottom: 64px;
 
   .banner__books {
-    background-image: url(${bannerBooks});
+    background-image: url("${bannerBooks}");
     background-size:cover;
     position: absolute;
     z-index: 2;
@@ -137,7 +137,7 @@ const Body = styled.section`
       width: 361px;
       height: 218px;
       border-bottom-right-radius: 0;
-      background-image: url(${bannerBook});
+      background-image: url("${bannerBook}");
       opacity: 0.5;
     }
 

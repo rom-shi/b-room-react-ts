@@ -71,11 +71,11 @@ const Body = styled.label`
     right: 0;
     bottom: 0;
     left: 0;
-    background: url(${emptyChBox}) no-repeat center / contain;
+    background: url("${emptyChBox}") no-repeat center / contain;
   }
 
   .fake-checkbox::after {
-    background: url(${fillChBox})  no-repeat center / contain;
+    background: url("${fillChBox}")  no-repeat center / contain;
     opacity: 0;
   }
 

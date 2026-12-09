@@ -27,7 +27,7 @@ const AuthBanner: React.FC = () => {
             </p>
 
             <div onClick={scrollToTop}>
-              <ULink to={'/login'} text={'Login me!'} view={'primary'} width={'long'} />
+              <ULink to={'/login'} text={'Authorize'} view={'primary'} width={'long'} />
             </div>
           </div>
         </div>

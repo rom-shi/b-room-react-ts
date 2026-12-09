@@ -125,7 +125,7 @@ const Body = styled.div<IStylesProps>`
       display: flex;
       width: 100%;
       height: 63%;
-      background: url(${(props) => props.photo});
+      background: url("${(props) => props.photo}");
       background-size: cover;
       border-radius: 16px;
       margin-bottom: 30px;
@@ -148,7 +148,7 @@ const Body = styled.div<IStylesProps>`
       border-radius: 24px;
       top: 20px;
       left: 20px; 
-      background: url(${favoriteButton});
+      background: url("${favoriteButton}");
       transition: all 0.2s;
       padding: 0;
       background-size: contain;
@@ -160,14 +160,14 @@ const Body = styled.div<IStylesProps>`
 
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          background: url(${favoriteButtonActive});
+          background: url("${favoriteButtonActive}");
           transition: all 0.2s;
           background-size: contain;
         }
       }
 
       ${(props) => props.isFavorite && css`
-        background: url(${favoriteButtonActive});
+        background: url("${favoriteButtonActive}");
         background-size: contain;
       `}
     }

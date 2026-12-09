@@ -388,17 +388,17 @@ const Body = styled.main`
       border: none;
       border-radius: 50%;
       cursor: pointer;
-      background: url(${favoriteButton}) no-repeat center / contain;
+      background: url("${favoriteButton}") no-repeat center / contain;
       transition: background-image 0.2s ease;
 
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          background: url(${favoriteButtonActive}) no-repeat center / contain;
+          background: url("${favoriteButtonActive}") no-repeat center / contain;
         }
       }
 
       &--active {
-        background: url(${favoriteButtonActive}) no-repeat center / contain;
+        background: url("${favoriteButtonActive}") no-repeat center / contain;
       }
 
       @media (max-width: 960px) {
@@ -554,7 +554,7 @@ const Body = styled.main`
         }
 
         &__star {
-          background: url(${starFilled});
+          background: url("${starFilled}");
           background-size: cover;
           width: 20px;
           height: 20px;

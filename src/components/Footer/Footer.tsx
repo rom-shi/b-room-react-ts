@@ -156,7 +156,7 @@ const Wrapper = styled.footer`
       width: 89px;
       height: 46px;
       margin-bottom: 40px;
-      background-image: url(${logo});
+      background-image: url("${logo}");
       color: #00000000;
       font-size: 1px;
     }

@@ -67,7 +67,7 @@ const Body = styled.div`
 
   .pagination {
     &__left {
-      background: url(${arrowLeft});
+      background: url("${arrowLeft}");
       background-size: cover;
       width: 16px;
       height: 16px;
@@ -76,7 +76,7 @@ const Body = styled.div`
     }
 
     &__point {
-      background: url(${emptyDot});
+      background: url("${emptyDot}");
       background-size: cover;
       width: 24px;
       height: 24px;
@@ -85,7 +85,7 @@ const Body = styled.div`
       transition: all 0.2s;
 
       :hover {
-        background: url(${fillDot});
+        background: url("${fillDot}");
         background-size: cover;
         width: 24px;
         height: 24px;
@@ -98,7 +98,7 @@ const Body = styled.div`
     }
 
     &__checked {
-      background: url(${fillDot});
+      background: url("${fillDot}");
       background-size: cover;
       width: 24px;
       height: 24px;
@@ -107,7 +107,7 @@ const Body = styled.div`
     }
 
     &__right {
-      background: url(${arrowRight});
+      background: url("${arrowRight}");
       background-size: cover;
       width: 16px;
       height: 16px;

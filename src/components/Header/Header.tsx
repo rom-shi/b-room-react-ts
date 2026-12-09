@@ -171,7 +171,7 @@ const Body = styled.header`
   .header__logo {
     min-width: 88.5px;
     min-height: 46px;
-    background-image: url(${logo});
+    background-image: url("${logo}");
     background-size: cover;
     color: #00000000;
     font-size: 1px;    
@@ -298,7 +298,7 @@ const Body = styled.header`
     }
   
     &__cart {
-      background-image: url(${cartIco});
+      background-image: url("${cartIco}");
       background-size: cover;
       width: 48px;
       height: 48px;
@@ -329,7 +329,7 @@ const Body = styled.header`
     }
 
     &__favorite {
-      background-image: url(${favoriteIco});
+      background-image: url("${favoriteIco}");
       background-size: cover;
       background-color: white;
       width: 48px;
@@ -346,7 +346,7 @@ const Body = styled.header`
     }
 
     &__user {
-      background-image: url(${userIco});
+      background-image: url("${userIco}");
       background-size: cover;
       width: 48px;
       height: 48px;

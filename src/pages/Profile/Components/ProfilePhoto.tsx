@@ -79,7 +79,7 @@ const Body = styled.div`
     position: absolute;
     right: 20px;
     bottom: 20px;
-    background-image: url(${btnPhoto});
+    background-image: url("${btnPhoto}");
     background-size: cover;
     width: 48px;
     height: 48px;
