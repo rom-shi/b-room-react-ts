@@ -47,6 +47,11 @@ const Body = styled.section`
   position: relative;
   z-index: 1;
 
+  @media screen and (max-width: 520px) {
+    height: auto;
+    overflow: hidden;
+  }
+
   .authbanner {
     &__wrapper {
       display:flex;
@@ -92,6 +97,10 @@ const Body = styled.section`
 
       @media screen and (max-width: 690px) {
         width: 100%;
+      }
+      
+      @media screen and (max-width: 520px) {
+        right: -65px;
       }
     }
     

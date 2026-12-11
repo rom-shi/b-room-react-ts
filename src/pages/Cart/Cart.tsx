@@ -153,7 +153,7 @@ const Body = styled.main`
   }
 
   @media screen and (max-width: 520px) {
-    min-height: auto;
+    min-height: calc(100vh - 458px);
   }
 `;
 

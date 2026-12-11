@@ -51,9 +51,9 @@ const Footer: React.FC = () => {
         <div className={'footer-column'}>
           <NavLink to={'/'} className={'footer-column__logo'}>Footer logo</NavLink>
 
-          <span className={'footer-column__title'}>roman.shiryaev.ru@gmail.com</span>
+          <span className={'footer-column__title'}>roman.shiryaev@gmail.com</span>
 
-          <span className={'footer-column__title'}>+7 (928) 169-56-50 </span>
+          <span className={'footer-column__title'}>+7 (928) 169-56-51 </span>
         </div>
 
         <div className={'footer-column'}>

@@ -35,7 +35,7 @@ const Body = styled.section`
   border-radius: 16px;
   position: relative;
   z-index: 1;
-  margin-bottom: 64px;
+  margin-bottom: 40px;
 
   .banner__books {
     background-image: url("${bannerBooks}");
@@ -186,11 +186,11 @@ const Body = styled.section`
     .banner__wrapper {
       width: auto;
       flex-direction: column;
+      padding-bottom: 32px;
     }
 
     .banner__girl {
-      position: static;
-      margin-top: 32px;
+      display: none;
     }
 
     .banner__books {

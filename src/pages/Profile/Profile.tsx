@@ -4,6 +4,8 @@ import styled from 'styled-components';
 import { AxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
 import { Helmet } from 'react-helmet-async';
+import * as yup from 'yup';
+import { yupResolver } from '@hookform/resolvers/yup';
 import { logoutUser, putUser } from '../../store/reducers/user';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
@@ -29,6 +31,83 @@ export interface IProfileValues {
   password: string
 }
 
+const regexPassword =
+  /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[*!@#$%^&*(){}:;<>,.?~_=|+\-[\]/\\]).{6,64}$/;
+
+const warningName = {
+  max: 'Name is too long (max 60 characters)',
+};
+
+const warningEmail = {
+  email: 'Wrong email',
+  max: 'Email too long, get another',
+  required: 'Need email',
+};
+
+const warningPassword = {
+  matches:
+    'Password must contain at least 1 lowercase letter, 1 uppercase letter, 1 digit, and 1 special character',
+  min: 'Password should be min 6 characters',
+  required: 'Need password',
+};
+
+const hasPasswordInput = (values?: Partial<IProfileValues>): boolean => Boolean(
+  values && (
+    (values.password ?? '') !== '' ||
+    (values.newPassword ?? '') !== '' ||
+    (values.newPasswordReplay ?? '') !== ''
+  ),
+);
+
+export const profileSchema: yup.ObjectSchema<IProfileValues> = yup.object({
+  name: yup.string().trim().max(60, warningName.max).default(''),
+  email: yup
+    .string()
+    .trim()
+    .email(warningEmail.email)
+    .max(100, warningEmail.max)
+    .required(warningEmail.required),
+  password: yup
+    .string()
+    .default('')
+    .test('current-password-required', warningPassword.required, function validateCurrentPassword(value) {
+      if (!hasPasswordInput(this.parent as IProfileValues)) {
+        return true;
+      }
+      return Boolean(value && value.length > 0);
+    }),
+  newPassword: yup
+    .string()
+    .default('')
+    .test('new-password-validation', function validateNewPassword(value) {
+      if (!hasPasswordInput(this.parent as IProfileValues)) {
+        return true;
+      }
+
+      const pwd = value ?? '';
+      if (!pwd) {
+        return this.createError({ message: warningPassword.required });
+      }
+      if (pwd.length < 6) {
+        return this.createError({ message: warningPassword.min });
+      }
+      if (!regexPassword.test(pwd)) {
+        return this.createError({ message: warningPassword.matches });
+      }
+      return true;
+    }),
+  newPasswordReplay: yup
+    .string()
+    .default('')
+    .test('replay-password-validation', 'Passwords must match', function validateReplayPassword(value) {
+      const parent = this.parent as IProfileValues;
+      if (!hasPasswordInput(parent)) {
+        return true;
+      }
+      return Boolean(value && value === parent.newPassword);
+    }),
+});
+
 const Profile: React.FC = () => {
   scrollToTop();
 
@@ -41,12 +120,18 @@ const Profile: React.FC = () => {
   const [feedbackError, setFeedbackError] = useState<string>('');
   const [feedbackSuccess, setFeedbackSuccess] = useState<string>('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showOldPassword, setShowOldPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showNew2Password, setShowNew2Password] = useState(false);
 
   const {
     handleSubmit,
     register,
+    reset,
     setValue,
+    formState: { errors },
   } = useForm<IProfileValues>({
+    resolver: yupResolver(profileSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -75,10 +160,7 @@ const Profile: React.FC = () => {
     setFeedbackSuccess('');
 
     try {
-      const wantsPasswordChange =
-        data.password.trim() !== '' ||
-        data.newPassword.trim() !== '' ||
-        data.newPasswordReplay.trim() !== '';
+      const wantsPasswordChange = hasPasswordInput(data);
 
       if (!wantsPasswordChange) {
         const response = await updateUser({
@@ -88,21 +170,6 @@ const Profile: React.FC = () => {
         dispatch(putUser(response.data.user));
         setUpdatable(false);
         setFeedbackSuccess('Profile updated successfully');
-        return;
-      }
-
-      if (!data.password) {
-        setFeedbackError('Enter your current password to set a new password');
-        return;
-      }
-
-      if (!data.newPassword) {
-        setFeedbackError('Enter a new password');
-        return;
-      }
-
-      if (data.newPassword !== data.newPasswordReplay) {
-        setFeedbackError('New passwords do not match');
         return;
       }
 
@@ -139,13 +206,12 @@ const Profile: React.FC = () => {
         return;
       }
 
-      const toDataURL = (file: File) =>
-        new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
+      const toDataURL = (file: File) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
 
       const dataUrl = await toDataURL(uploadFile);
       const response = await photoUser({ file: dataUrl });
@@ -168,8 +234,10 @@ const Profile: React.FC = () => {
   const handleRemoveAvatar = async () => {
     setFeedbackError('');
     setFeedbackSuccess('');
+
     try {
       const response = await deletePhotoUser();
+
       setUserPhoto(null);
       dispatch(putUser(response.data.user));
       setFeedbackSuccess('Photo removed');
@@ -214,7 +282,13 @@ const Profile: React.FC = () => {
   const toggleEditMode = () => {
     setFeedbackError('');
     setFeedbackSuccess('');
-    clearPasswordFields();
+    reset({
+      name: user?.name || '',
+      email: user?.email || '',
+      password: '',
+      newPassword: '',
+      newPasswordReplay: '',
+    });
     setUpdatable((state) => !state);
   };
 
@@ -231,6 +305,18 @@ const Profile: React.FC = () => {
       </button>
     </div>
   );
+
+  const handleShowOldPassword = () => {
+    setShowOldPassword((state) => !state);
+  };
+
+  const handleShowNewPassword = () => {
+    setShowNewPassword((state) => !state);
+  };
+
+  const handleShowNew2Password = () => {
+    setShowNew2Password((state) => !state);
+  };
 
   return (
     <Body>
@@ -264,6 +350,7 @@ const Profile: React.FC = () => {
 
         <UProfileInput
           disabled={!updatable}
+          error={errors.name}
           icon={userIco}
           placeholder={'Enter your name'}
           register={register}
@@ -273,6 +360,7 @@ const Profile: React.FC = () => {
 
         <UProfileInput
           disabled={!updatable}
+          error={errors.email}
           icon={mailIco}
           placeholder={'Enter your email'}
           register={register}
@@ -286,12 +374,14 @@ const Profile: React.FC = () => {
 
         <UProfileInput
           disabled={!updatable}
+          error={errors.password}
           icon={hideIco}
+          onClick={handleShowOldPassword}
           placeholder={'************'}
           register={register}
           registerName={'password'}
           topLabel={'Old password'}
-          type={'password'}
+          type={showOldPassword ? 'text' : 'password'}
         />
 
         {updatable && (
@@ -299,21 +389,25 @@ const Profile: React.FC = () => {
             <UProfileInput
               bottomLabel={'Enter your password'}
               disabled={!updatable}
+              error={errors.newPassword}
               icon={hideIco}
+              onClick={handleShowNewPassword}
               placeholder={'New password'}
               register={register}
               registerName={'newPassword'}
-              type={'password'}
+              type={showNewPassword ? 'text' : 'password'}
             />
 
             <UProfileInput
               bottomLabel={'Repeat your password without errors'}
               disabled={!updatable}
+              error={errors.newPasswordReplay}
               icon={hideIco}
+              onClick={handleShowNew2Password}
               placeholder={'Password replay'}
               register={register}
               registerName={'newPasswordReplay'}
-              type={'password'}
+              type={showNew2Password ? 'text' : 'password'}
             />
 
             <UButton text={'Confirm'} view={'primary'} width={'short'} mtop={'40px'} />
@@ -321,14 +415,15 @@ const Profile: React.FC = () => {
         )}
 
         {feedbackError && <p className={'form__message form__message--error'}>{feedbackError}</p>}
+
         {feedbackSuccess && (
           <p className={'form__message form__message--success'}>{feedbackSuccess}</p>
         )}
 
         <div className={'form__actions'}>
-          <button type={'button'} className={'form__logout-btn'} onClick={handleLogout}>
+          {!confirmDelete && <button type={'button'} className={'form__logout-btn'} onClick={handleLogout}>
             Log out
-          </button>
+          </button>}
 
           {!confirmDelete ? (
             <button
@@ -507,6 +602,7 @@ const Body = styled.main`
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+      margin-left: auto;
     }
 
     &__delete-label {

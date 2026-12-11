@@ -71,6 +71,7 @@ const Header: React.FC = () => {
     case '/catalog': return 'Catalog';
     case '/favorite': return 'Favorite';
     case '/profile': return 'Profile';
+    case '/payment': return 'Payment';
     default: return 'Catalog';
     }
   };
@@ -324,7 +325,7 @@ const Body = styled.header`
 
       @media (max-width: 1024px) {
         width: 33px;
-        height: 33px;
+        height: 34px;
       }
     }
 

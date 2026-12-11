@@ -295,17 +295,7 @@ const Book: React.FC = () => {
 
                 <h4 className={'discription__content__title-m'}>{book.author}</h4>
 
-                {/* {user */}
-                  {/* // ? <div> */}
-                    {/* <div className={'discription__content__rating'}>
-                      <div className={'discription__content__rating__star'} />
-                      {book.rating.toFixed(1)}
-                    </div> */}
-                    <RateBook bookId={book.bookId} rating={book.rating} />
-                  {/* </div>
-                  : 
-                  <div className={'discription__content__stars'}><StarCounter rating={book.rating} /></div> */}
-                {/* } */}
+                <RateBook bookId={book.bookId} rating={book.rating} />
 
                 <div className={'discription__content-pc'}>
                   {getBookDescription(book)}

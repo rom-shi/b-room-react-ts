@@ -27,7 +27,7 @@ const Home: React.FC = () => {
 export default Home;
 
 const Body = styled.main`
-  margin: 40px auto 150px;
+  margin: 40px auto 90px;
   padding: 0 calc((1.3% - 9px) * 8); 
   max-width: var(--width_content);
 

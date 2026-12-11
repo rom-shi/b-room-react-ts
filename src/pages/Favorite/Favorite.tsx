@@ -39,7 +39,7 @@ const Favorite: React.FC = () => {
     <Body>
       <Helmet>
         <title>Favorite</title>
-        <meta name={'description'} content={'Ваш отложенные книги'} />
+        <meta name={'description'} content={'Ваши отложенные книги'} />
       </Helmet>
 
       {favoriteBooks.length !== 0

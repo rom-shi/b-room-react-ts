@@ -27,7 +27,6 @@ const Body = styled.section`
 
   @media screen and (max-width: 520px) {
     flex-direction: column-reverse;
-    margin: 32px 0;
   }
   
   .image {
@@ -40,7 +39,7 @@ const Body = styled.section`
     }
 
     @media screen and (max-width: 520px) {
-      margin: 32px auto;
+      margin: 40px auto 16px;
     }
   }
 

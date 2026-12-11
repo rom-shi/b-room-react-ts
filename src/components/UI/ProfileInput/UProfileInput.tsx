@@ -1,12 +1,14 @@
 import React from 'react';
-import { UseFormRegister } from 'react-hook-form';
+import { FieldError, UseFormRegister } from 'react-hook-form';
 import styled from 'styled-components';
 import { IProfileValues } from '../../../pages/Profile/Profile';
 
 interface IInput {
   bottomLabel?: string
   disabled: boolean
+  error?: FieldError
   icon: string
+  onClick?: () => void
   placeholder: string
   register: UseFormRegister<IProfileValues>
   registerName: 'name' | 'email' | 'password' | 'newPassword' | 'newPasswordReplay'
@@ -15,27 +17,42 @@ interface IInput {
 }
 
 const UProfileInput: React.FC<IInput> = ({
-  icon, topLabel, bottomLabel, type, placeholder, disabled, register, registerName,
+  icon,
+  topLabel,
+  bottomLabel,
+  error,
+  type,
+  placeholder,
+  disabled,
+  register,
+  registerName,
+  onClick,
 }) => {
+  const helperMessage = error?.message || bottomLabel;
+
   return (
-    <Body bottomLabel={bottomLabel}>
+    <Body
+      $bottomLabel={helperMessage}
+      $error={Boolean(error)}
+      $clickable={Boolean(onClick)}
+    >
       <div className={'uinput__wrapper'}>
-        <img className={'uinput__icon'} src={icon} alt='icon'/>
+        <img className={'uinput__icon'} src={icon} alt='icon' onClick={onClick} />
 
         <div className={'uinput__wparrer2'}>
           {topLabel && <label className={'uinput__top-label'}>{topLabel}</label>}
 
           <input
             className={'uinput__input'}
-            type={type}
-            placeholder={placeholder}
             disabled={disabled}
+            placeholder={placeholder}
+            type={type}
             {...register(registerName)}
           />
         </div>
       </div>
 
-      <span className={'uinput__bottom-label'}>{bottomLabel}</span>
+      <span className={'uinput__bottom-label'}>{helperMessage}</span>
     </Body>
   );
 };
@@ -43,23 +60,26 @@ const UProfileInput: React.FC<IInput> = ({
 export default UProfileInput;
 
 interface IStyledProps {
-  bottomLabel?: string
+  $bottomLabel?: string
+  $error: boolean
+  $clickable: boolean
 }
 
 const Body = styled.div<IStyledProps>`
   display: flex;
   flex-direction: column;
-  margin-bottom: ${({ bottomLabel }) => (bottomLabel ? '0px' : '32px')};
+  margin-bottom: ${({ $bottomLabel }) => ($bottomLabel ? '0px' : '32px')};
   border-radius: 16px;
 
   @media screen and (max-width: 520px) {
     display: flex;
-    margin-bottom: ${({ bottomLabel }) => (bottomLabel ? '0px' : '24px')};
+    margin-bottom: ${({ $bottomLabel }) => ($bottomLabel ? '0px' : '24px')};
   }
 
   .uinput__wrapper {
     display: flex;
     background: var(--light);
+    border: ${({ $error }) => ($error ? '2px solid #c30052' : '2px solid transparent')};
     border-radius: 16px;
   }
 
@@ -67,6 +87,7 @@ const Body = styled.div<IStyledProps>`
     width: 24px;
     height: 24px;
     margin: 20px 16px 20px 24px;
+    cursor: ${({ $clickable }) => ($clickable ? 'pointer' : 'auto')};
   }
 
   .uinput__wparrer2 {
@@ -100,10 +121,10 @@ const Body = styled.div<IStyledProps>`
   }
 
   .uinput__bottom-label {
-    display: ${({ bottomLabel }) => (bottomLabel ? 'flex' : 'none')};
+    display: ${({ $bottomLabel }) => ($bottomLabel ? 'flex' : 'none')};
     align-items: center;
     letter-spacing: 0.75px;
-    color: var(--dark_blue);
+    color: ${({ $error }) => ($error ? '#c30052' : 'var(--dark_blue)')};
     margin: 9px 0;
     font-weight: 500;
     font-size: 14px;
